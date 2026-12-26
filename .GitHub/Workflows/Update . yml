@@ -1,0 +1,73 @@
+name: Update CSE Prices
+
+on:
+  schedule:
+    - cron: "*/30 3-10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch CSE prices & preserve old on failure
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = "prices.json";
+          let existing = { updatedAt: new Date().toISOString(), source: "seed", prices: {} };
+          try { existing = JSON.parse(fs.readFileSync(path, "utf8")); } catch {}
+
+          (async () => {
+            const endpoints = [
+              "https://www.cse.lk/api/tradeSummary",
+              "https://www.cse.lk/api/todaySharePrice"
+            ];
+            let parsed = {};
+            for (const url of endpoints) {
+              try {
+                const res = await fetch(url, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                    "User-Agent": "Mozilla/5.0",
+                    "Origin": "https://www.cse.lk",
+                    "Referer": "https://www.cse.lk/"
+                  }
+                });
+                if (!res.ok) continue;
+                const data = await res.json();
+                const list = data?.reqTradeSummery || data?.tradeSummary || data?.reqTodaySharePrice || data?.todaySharePrice || [];
+                for (const item of list) {
+                  const sym = String(item.symbol || item.ticker || "").trim().toUpperCase();
+                  const price = Number(item.lastTradedPrice ?? item.price ?? item.closingPrice ?? 0);
+                  if (sym && Number.isFinite(price) && price > 0) parsed[sym] = price;
+                }
+                if (Object.keys(parsed).length > 0) break;
+              } catch {}
+            }
+
+            if (Object.keys(parsed).length === 0) {
+              console.log("CSE API unavailable/blocked - keeping existing prices.json");
+              process.exit(0);
+            }
+
+            const out = {
+              updatedAt: new Date().toISOString(),
+              source: "cse-github-action",
+              prices: parsed
+            };
+            fs.writeFileSync(path, JSON.stringify(out, null, 2) + "\n");
+            console.log("Updated prices count:", Object.keys(parsed).length);
+          })();
+          '
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prices.json
+          git diff --staged --quiet || git commit -m "chore: update prices.json"
+          git push
