@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#071019" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>WealthTracker SL v4.15 (Cloud)</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #060d15;
+    --bg-elev: #0d1824;
+    --card: #111f2f;
+    --card-border: rgba(255,255,255,0.08);
+    --text: #f4f8fb;
+    --muted: #8ea4ba;
+    --emerald: #10d88b;
+    --emerald-bg: rgba(16, 216, 139, 0.14);
+    --blue: #38bdf8;
+    --blue-bg: rgba(56, 189, 248, 0.14);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.14);
+    --purple: #c084fc;
+    --purple-bg: rgba(192, 132, 252, 0.14);
+    --cyan: #22d3ee;
+    --cyan-bg: rgba(34, 211, 238, 0.14);
+    --rose: #fb7185;
+    --rose-bg: rgba(251, 113, 133, 0.14);
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: radial-gradient(circle at top, #0d2033 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 92px;
+    line-height: 1.45;
+  }
+
+  .app-shell { max-width: 480px; margin: 0 auto; padding: 14px 14px 24px; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .greeting { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 14px;
+    background: linear-gradient(135deg, #10d88b, #38bdf8);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #06131c; font-size: 17px;
+    box-shadow: 0 6px 18px rgba(16,216,139,0.25);
+    overflow: hidden; flex-shrink: 0;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .greeting h1 { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+  .greeting p { font-size: 11px; color: var(--muted); }
+  .sync-pill {
+    font-size: 10px; padding: 6px 10px; border-radius: 999px;
+    background: rgba(17,31,47,0.9); border: 1px solid var(--card-border);
+    color: var(--muted); display: flex; align-items: center; gap: 6px;
+  }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); }
+
+  .view { display: none; }
+  .view.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+  }
+  .hero-card {
+    background: linear-gradient(135deg, #0b2d2e 0%, #10253d 58%, #131f33 100%);
+    border: 1px solid rgba(16, 216, 139, 0.28);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  }
+  .label-sm { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .hero-value { font-size: 29px; font-weight: 900; margin: 4px 0 12px; letter-spacing: -0.02em; }
+  .hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .stat-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
+  .pos { color: var(--emerald); }
+  .neg { color: var(--rose); }
+  .hero-sub { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+  .section-title {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+    color: var(--muted); text-transform: uppercase;
+    margin: 16px 0 8px; display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .alloc-row { display: flex; align-items: center; gap: 14px; }
+  .donut-wrap { position: relative; width: 132px; height: 132px; flex-shrink: 0; }
+  .donut-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  }
+  .donut-center .dc-val { font-size: 9.5px; font-weight: 800; padding: 0 4px; }
+  .donut-center .dc-lbl { font-size: 9px; color: var(--muted); }
+  .alloc-legend { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .leg-item { display: flex; flex-direction: column; gap: 1px; }
+  .leg-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .leg-num { font-size: 11px; color: var(--muted); padding-left: 14px; }
+
+  .asset-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; transition: transform 0.12s; }
+  .asset-card:active { transform: scale(0.99); }
+  .asset-left { display: flex; align-items: center; gap: 12px; }
+  .asset-icon { width: 42px; height: 42px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .asset-name { font-size: 14px; font-weight: 700; }
+  .asset-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .asset-right { text-align: right; }
+  .asset-val { font-size: 14px; font-weight: 800; }
+
+  .item-card { background: var(--card); border: 1px solid var(--card-border); border-radius: 15px; padding: 13px 14px; margin-bottom: 10px; }
+  .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .item-title { font-size: 14px; font-weight: 700; }
+  .item-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .cat-badge { display: inline-block; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; background: var(--purple-bg); color: var(--purple); text-transform: uppercase; }
+  .pnl-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .pnl-pill.pos { background: var(--emerald-bg); color: var(--emerald); border: 1px solid rgba(16,216,139,0.28); }
+  .pnl-pill.neg { background: var(--rose-bg); color: var(--rose); border: 1px solid rgba(251,113,133,0.28); }
+  .item-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; }
+  .item-grid span { color: var(--muted); display: block; font-size: 10px; }
+  .item-grid strong { font-size: 12px; }
+  .item-actions { display: flex; gap: 6px; margin-top: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+  .btn { border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn:active { opacity: 0.82; }
+  .btn-primary { background: linear-gradient(135deg, #10d88b, #059669); color: #04130d; }
+  .btn-blue { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; }
+  .btn-amber { background: linear-gradient(135deg, #fbbf24, #d97706); color: #1a1100; }
+  .btn-purple { background: linear-gradient(135deg, #c084fc, #7e22ce); color: #fff; }
+  .btn-cyan { background: linear-gradient(135deg, #22d3ee, #0284c7); color: #04131c; }
+  .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); }
+  .btn-danger { background: var(--rose-bg); color: var(--rose); }
+  .btn-sm { padding: 6px 10px; font-size: 11px; border-radius: 9px; }
+  .btn-block { width: 100%; padding: 13px; font-size: 14px; border-radius: 14px; }
+
+  .trade-preview { background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px 12px; font-size: 12px; margin-bottom: 10px; }
+
+  .report-banner {
+    background: linear-gradient(135deg, #0ea5e9 0%, #10d88b 100%);
+    color: #04131c; margin: -14px -14px 16px; padding: 18px 16px;
+    display: flex; align-items: center; gap: 12px; border-radius: 0 0 22px 22px;
+    box-shadow: 0 10px 24px rgba(14,165,233,0.22);
+  }
+  .report-banner h2 { font-size: 18px; font-weight: 900; letter-spacing: -0.01em; }
+  .report-banner p { font-size: 11px; font-weight: 700; opacity: 0.85; }
+
+  .date-opt {
+    background: var(--card); border: 1.5px solid var(--card-border); border-radius: 15px;
+    padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer;
+  }
+  .date-opt.selected { border-color: var(--emerald); background: rgba(16, 216, 139, 0.09); }
+  .date-opt-body { flex: 1; }
+  .date-opt-title { font-size: 14px; font-weight: 700; }
+  .radio-circle { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .date-opt.selected .radio-circle { border-color: var(--emerald); }
+  .date-opt.selected .radio-circle::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--emerald); }
+
+  .custom-date-box { display: none; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .custom-date-box.show { display: grid; }
+  .export-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+  .exec-sheet { background: #0b1622; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; overflow: hidden; margin-top: 14px; }
+  .exec-header { background: linear-gradient(135deg, #0d263b 0%, #0d3a35 100%); padding: 18px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .exec-title { font-size: 20px; font-weight: 900; margin-top: 4px; color: #ffffff; }
+  .exec-body { padding: 16px; }
+  .kpi-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .kpi-box { background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 12px; }
+  .kpi-box .k-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+  .kpi-box .k-val { font-size: 12.5px; font-weight: 900; margin-top: 3px; word-break: break-word; }
+
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field input, .field select {
+    width: 100%; background: #0b1520; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 11px; padding: 10px 12px; color: var(--text); font-size: 14px; outline: none;
+  }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.74); display: none; align-items: flex-end; justify-content: center; z-index: 100; }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet { background: var(--bg-elev); width: 100%; max-width: 480px; border-radius: 22px 22px 0 0; padding: 18px 16px 26px; border-top: 1px solid rgba(255,255,255,0.1); max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(9, 18, 28, 0.97); backdrop-filter: blur(14px);
+    border-top: 1px solid var(--card-border); display: flex; justify-content: space-around;
+    padding: 8px 2px 12px; max-width: 480px; margin: 0 auto; z-index: 50;
+  }
+  .nav-btn { background: none; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9px; cursor: pointer; padding: 2px 4px; }
+  .nav-btn.active { color: var(--emerald); font-weight: 800; }
+  .nav-icon { font-size: 17px; line-height: 1; }
+  .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: #1c354f; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; display: none; z-index: 200; }
+
+  body.theme-light {
+    --bg: #eef4f9; --bg-elev: #ffffff; --card: #ffffff; --card-border: rgba(15, 23, 42, 0.12);
+    --text: #0f172a; --muted: #52657a;
+    background: radial-gradient(circle at top, #dbeafe 0%, var(--bg) 60%);
+  }
+  body.theme-light .field input, body.theme-light .field select { background: #f1f5f9; border-color: rgba(15,23,42,0.16); color: #0f172a; }
+  body.theme-light .bottom-nav { background: rgba(255,255,255,0.96); }
+  body.theme-light .sync-pill { background: #ffffff; }
+
+  .radio-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 13px; border: 1.5px solid var(--card-border); margin-bottom: 8px; cursor: pointer; }
+  .radio-row.active { border-color: var(--emerald); background: rgba(16,216,139,0.1); }
+  .check-tick { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; }
+  .radio-row.active .check-tick { border-color: var(--emerald); background: var(--emerald); color: #04130d; }
+
+  .hub-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; transition: transform 0.12s; }
+  .hub-card:active { transform: scale(0.99); }
+  .hub-left { display: flex; align-items: center; gap: 12px; }
+  .hub-icon { width: 42px; height: 42px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .hub-title { font-size: 14px; font-weight: 800; }
+  .hub-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hub-chev { font-size: 16px; color: var(--muted); font-weight: 800; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <header class="topbar" id="mainTopbar">
+    <div class="greeting">
+      <div class="avatar" id="userAvatar">S</div>
+      <div>
+        <h1 id="greetingText">Hello, Investor</h1>
+        <p id="cloudUserSub">Local Only • Tap More → Cloud Sync</p>
+      </div>
+    </div>
+    <div class="sync-pill">
+      <span class="sync-dot"></span>
+      <span id="lastUpdatedBadge">Local Saved</span>
+    </div>
+  </header>
+
+  <!-- DASHBOARD -->
+  <section id="view-dashboard" class="view active">
+    <div class="card hero-card">
+      <div class="label-sm">Total Portfolio Value</div>
+      <div class="hero-value" id="dashTotalValue">Rs. 0.00</div>
+      <div class="hero-stats">
+        <div><div class="label-sm">Total Invested</div><div class="stat-val" id="dashTotalInvested">Rs. 0.00</div></div>
+        <div><div class="label-sm">All-Time Gain / Loss</div><div class="stat-val pos" id="dashTotalGain">+Rs. 0.00 (0.00%)</div></div>
+      </div>
+      <div class="hero-sub" id="dashFdInterestLine">Accrued FD Interest: Rs. 0.00</div>
+    </div>
+
+    <div class="section-title">Asset Allocation</div>
+    <div class="card">
+      <div class="alloc-row">
+        <div class="donut-wrap">
+          <svg id="donutSvg" viewBox="0 0 120 120" width="132" height="132"></svg>
+          <div class="donut-center"><div class="dc-val" id="donutTotal">Rs. 0</div><div class="dc-lbl">Total Assets</div></div>
+        </div>
+        <div class="alloc-legend" id="allocLegend"></div>
+      </div>
+    </div>
+
+    <div class="section-title">Asset Classes</div>
+    <div class="card asset-card" onclick="switchTab('stocks')">
+      <div class="asset-left"><div class="asset-icon" style="background:var(--emerald-bg);color:var(--emerald);">📈</div><div><div class="asset-name">CSE Stocks</div><div class="asset-meta" id="dashStocksMeta">0 Stocks</div></div></div>
+      <div class="asset-right"><div class="asset-val" id="dashStocksVal">Rs. 0.00</div><div class="asset-meta" id="dashStocksGain">0.00%</div></div>
+    </div>
+    <div class="card asset-card" onclick="switchTab('units')">
+      <div class="asset-left"><div class="asset-icon" style="background:var(--blue-bg);color:var(--blue);">💼</div><div><div class="asset-name">Unit Trusts</div><div class="asset-meta" id="dashUnitsMeta">0 Funds</div></div></div>
+      <div class="asset-right"><div class="asset-val" id="dashUnitsVal">Rs. 0.00</div><div class="asset-meta" id="dashUnitsGain">0.00%</div></div>
+    </div>
+    <div class="card asset-card" onclick="switchTab('fds')">
+      <div class="asset-left"><div class="asset-icon" style="background:var(--amber-bg);color:var(--amber);">🏦</div><div><div class="asset-name">Fixed Deposits</div><div class="asset-meta" id="dashFdsMeta">0 Accounts</div></div></div>
+      <div class="asset-right"><div class="asset-val" id="dashFdsVal">Rs. 0.00</div><div class="asset-meta" id="dashFdsNext">No active FD</div></div>
+    </div>
+    <div class="card asset-card" onclick="switchTab('other')">
+      <div class="asset-left"><div class="asset-icon" style="background:var(--purple-bg);color:var(--purple);">🪙</div><div><div class="asset-name">Other Investments</div><div class="asset-meta" id="dashOtherMeta">Gold, Crypto & Custom</div></div></div>
+      <div class="asset-right"><div class="asset-val" id="dashOtherVal">Rs. 0.00</div><div class="asset-meta" id="dashOtherGain">0.00%</div></div>
+    </div>
+  </section>
+
+  <!-- STOCKS -->
+  <section id="view-stocks" class="view">
+    <div class="section-title">
+      <span style="color:var(--emerald);">● CSE Stocks</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-amber btn-sm" id="btnStocksSync" onclick="syncLivePrices(false)">🔄 Sync Live</button>
+        <button class="btn btn-primary btn-sm" onclick="openModal('stock')">+ Add Stock</button>
+      </div>
+    </div>
+    <div class="card" style="padding:11px 13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+      <span style="color:var(--muted);">Realized Stock P&L</span>
+      <strong id="stocksRealizedSummary">+Rs. 0.00</strong>
+    </div>
+    <div id="stocksList"></div>
+  </section>
+
+  <!-- UNITS -->
+  <section id="view-units" class="view">
+    <div class="section-title">
+      <span style="color:var(--blue);">● Unit Trusts</span>
+      <button class="btn btn-blue btn-sm" onclick="openModal('unit')">+ Add Fund</button>
+    </div>
+    <div class="card" style="padding:11px 13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+      <span style="color:var(--muted);">Realized Unit Trust P&L</span>
+      <strong id="unitsRealizedSummary">+Rs. 0.00</strong>
+    </div>
+    <div id="unitsList"></div>
+  </section>
+
+  <!-- FDS -->
+  <section id="view-fds" class="view">
+    <div class="section-title"><span style="color:var(--amber);">● Fixed Deposits</span><button class="btn btn-amber btn-sm" onclick="openModal('fd')">+ Add FD</button></div>
+    <div id="fdsList"></div>
+  </section>
+
+  <!-- OTHER -->
+  <section id="view-other" class="view">
+    <div class="section-title">
+      <span style="color:var(--purple);">● Other Investments</span>
+      <button class="btn btn-purple btn-sm" onclick="openModal('other')">+ Add Asset</button>
+    </div>
+    <div id="otherList"></div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="view-reports" class="view">
+    <div class="report-banner">
+      <div style="font-size:20px;cursor:pointer;font-weight:900;" onclick="switchTab('dashboard')">←</div>
+      <div><h2>Executive Report</h2><p>Period selector • Charts • Realized P&L</p></div>
+    </div>
+    <div class="section-title" id="dateSecTitle">Quick Date Options</div>
+    <div id="quickDateList"></div>
+    <div class="export-bar">
+      <button class="btn btn-primary" onclick="exportPDF()">📄 Save / Print PDF</button>
+      <button class="btn btn-blue" onclick="exportExcel()">📊 Download JSON</button>
+    </div>
+    <div id="printable-report" style="display:none;"><div id="reportSummaryContent"></div></div>
+  </section>
+
+  <!-- SETTINGS / MORE -->
+  <section id="view-settings" class="view">
+    <div class="section-title">More & Settings</div>
+
+    <div class="card hub-card" onclick="openMoreSubModal('cloud')">
+      <div class="hub-left">
+        <div class="hub-icon" style="background:var(--emerald-bg);color:var(--emerald);">☁️</div>
+        <div><div class="hub-title">Cloud Sync (Supabase)</div><div class="hub-sub" id="hubCloudSub">Sign in to save & restore portfolio</div></div>
+      </div>
+      <div class="hub-chev">›</div>
+    </div>
+
+    <div class="card hub-card" onclick="openMoreSubModal('preferences')">
+      <div class="hub-left"><div class="hub-icon" style="background:var(--blue-bg);color:var(--blue);">⚙️</div><div><div class="hub-title">Preferences</div><div class="hub-sub" id="hubPrefSub">Name & WHT</div></div></div>
+      <div class="hub-chev">›</div>
+    </div>
+
+    <div class="card hub-card" onclick="openMoreSubModal('appearance')">
+      <div class="hub-left"><div class="hub-icon" style="background:var(--purple-bg);color:var(--purple);">🎨</div><div><div class="hub-title">Appearance</div><div class="hub-sub" id="hubThemeSub">Dark / Light</div></div></div>
+      <div class="hub-chev">›</div>
+    </div>
+
+    <div class="card hub-card" onclick="openMoreSubModal('backup')">
+      <div class="hub-left"><div class="hub-icon" style="background:var(--blue-bg);color:var(--blue);">💾</div><div><div class="hub-title">Backup & Data</div><div class="hub-sub">JSON Export, Restore & Reset</div></div></div>
+      <div class="hub-chev">›</div>
+    </div>
+  </section>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="nav-icon">⊞</span><span>Home</span></button>
+  <button class="nav-btn" data-tab="stocks" onclick="switchTab('stocks')"><span class="nav-icon">📈</span><span>Stocks</span></button>
+  <button class="nav-btn" data-tab="units" onclick="switchTab('units')"><span class="nav-icon">💼</span><span>Units</span></button>
+  <button class="nav-btn" data-tab="fds" onclick="switchTab('fds')"><span class="nav-icon">🏦</span><span>FDs</span></button>
+  <button class="nav-btn" data-tab="other" onclick="switchTab('other')"><span class="nav-icon">🪙</span><span>Other</span></button>
+  <button class="nav-btn" data-tab="reports" onclick="switchTab('reports')"><span class="nav-icon">📊</span><span>Reports</span></button>
+  <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="nav-icon">⚙️</span><span>More</span></button>
+</nav>
+
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal-sheet">
+    <div class="modal-header"><h3 id="modalTitle">Add Item</h3><button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button></div>
+    <form id="modalForm" onsubmit="submitModal(event)">
+      <div id="modalFields"></div>
+      <button type="submit" id="modalSubmitBtn" class="btn btn-primary btn-block" style="margin-top:8px;">Save</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast">Saved!</div>
+
+<script>
+/* ===== SUPABASE CONFIG (Updated with new Publishable key) ===== */
+const SUPABASE_URL = 'https://uokimixawenhpfpymewf.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_BlnuRHKgRiuccrXUCCZh6g_A7AsGET1';
+
+let sbClient = null;
+let cloudUser = null;
+if (window.supabase && SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY) {
+  sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+}
+
+const STORAGE_KEY = 'wealthtracker_sl_v4_15';
+const DEFAULT_SYNC_URL = 'https://raw.githubusercontent.com/sithum0121/cse-prices/main/prices.json';
+
+const defaultData = {
+  settings: {
+    name: 'Investor', avatar: '', wht: 5, tradeFeePct: 0, unitExitFeePct: 0, theme: 'dark'
+  },
+  stocks: [
+    { id: 's1', ticker: 'SAMP.N0000', name: 'Sampath Bank', qty: 2500, avgPrice: 78.50, currentPrice: 84.20 },
+    { id: 's2', ticker: 'JKH.N0000', name: 'John Keells', qty: 1200, avgPrice: 188.00, currentPrice: 192.50 },
+    { id: 's3', ticker: 'HNB.N0000', name: 'Hatton National', qty: 800, avgPrice: 165.00, currentPrice: 161.00 }
+  ],
+  units: [
+    { id: 'u1', name: 'CAL Income Fund', units: 15240, avgNav: 28.40, currentNav: 31.15 },
+    { id: 'u2', name: 'NDB Wealth Money Plus', units: 28450, avgNav: 34.28, currentNav: 36.20 }
+  ],
+  fds: [
+    { id: 'f1', bank: 'Commercial Bank 12M', principal: 800000, rate: 11.5, startDate: '2026-04-15', maturityDate: '2027-04-15' },
+    { id: 'f2', bank: 'Sampath Bank 6M', principal: 500000, rate: 10.75, startDate: '2026-08-08', maturityDate: '2027-02-08' }
+  ],
+  others: [
+    { id: 'o1', category: 'Gold', name: '22K Gold Sovereign (2 pcs)', qty: 2, buyPrice: 185000, currentPrice: 210000 },
+    { id: 'o2', category: 'Crypto', name: 'USDT Savings', qty: 500, buyPrice: 295, currentPrice: 300 }
+  ],
+  tradeHistory: [], unitTradeHistory: [], otherTradeHistory: [],
+  sync: { url: DEFAULT_SYNC_URL, autoSync: true }
+};
+
+let state = loadState();
+let currentModalType = null, editingId = null, selectedDatePreset = 'this_month';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return Object.assign(JSON.parse(JSON.stringify(defaultData)), JSON.parse(raw));
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(defaultData));
+}
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const now = new Date();
+  document.getElementById('lastUpdatedBadge').textContent = 'Saved ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+function fmt(n) { return 'Rs. ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2400); }
+
+function updateCloudUI() {
+  const sub = document.getElementById('cloudUserSub');
+  const hub = document.getElementById('hubCloudSub');
+  if (cloudUser) {
+    if (sub) sub.textContent = 'Cloud: ' + cloudUser.email;
+    if (hub) hub.textContent = 'Signed in as ' + cloudUser.email;
+  } else {
+    if (sub) sub.textContent = 'Local Only • Tap More → Cloud Sync';
+    if (hub) hub.textContent = 'Sign in to save & restore portfolio';
+  }
+}
+
+async function initSupabaseAuth() {
+  if (!sbClient) { updateCloudUI(); return; }
+  const { data } = await sbClient.auth.getSession();
+  cloudUser = data?.session?.user || null;
+  updateCloudUI();
+  if (cloudUser) await loadFromCloud(true);
+
+  sbClient.auth.onAuthStateChange(async (_event, session) => {
+    cloudUser = session?.user || null;
+    updateCloudUI();
+    if (cloudUser) await loadFromCloud(true);
+  });
+}
+
+async function cloudSignIn() {
+  const email = (document.getElementById('sbEmail')?.value || '').trim();
+  const password = document.getElementById('sbPassword')?.value || '';
+  if (!email || !password) return alert('Enter email and password.');
+  const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+  if (error) return alert('Sign in failed: ' + error.message);
+  cloudUser = data.user;
+  updateCloudUI();
+  showToast('Signed in to Cloud!');
+  await loadFromCloud(true);
+  openMoreSubModal('cloud');
+}
+
+async function cloudSignUp() {
+  const email = (document.getElementById('sbEmail')?.value || '').trim();
+  const password = document.getElementById('sbPassword')?.value || '';
+  if (!email || password.length < 6) return alert('Enter email and password (min 6 chars).');
+  const { error } = await sbClient.auth.signUp({ email, password });
+  if (error) return alert('Sign up failed: ' + error.message);
+  showToast('Account created! Check email if confirmation is ON.');
+}
+
+async function cloudSignOut() {
+  await sbClient.auth.signOut();
+  cloudUser = null;
+  updateCloudUI();
+  showToast('Signed out');
+  openMoreSubModal('cloud');
+}
+
+async function saveToCloud() {
+  if (!cloudUser) return alert('Please sign in first.');
+  showToast('Saving to Cloud...');
+  const payload = { user_id: cloudUser.id, portfolio_data: state, updated_at: new Date().toISOString() };
+  const { error } = await sbClient.from('user_portfolios').upsert(payload, { onConflict: 'user_id' });
+  if (error) return alert('Cloud save failed: ' + error.message);
+  showToast('Saved to Supabase Cloud!');
+}
+
+async function loadFromCloud(silent = false) {
+  if (!cloudUser) return alert('Please sign in first.');
+  const { data, error } = await sbClient.from('user_portfolios').select('portfolio_data, updated_at').eq('user_id', cloudUser.id).maybeSingle();
+  if (error) { if (!silent) alert('Cloud load failed: ' + error.message); return; }
+  if (data && data.portfolio_data && typeof data.portfolio_data === 'object') {
+    state = Object.assign(JSON.parse(JSON.stringify(defaultData)), data.portfolio_data);
+    saveState(); renderAll();
+    if (!silent) showToast('Restored from Cloud!');
+  } else if (!silent) {
+    showToast('No cloud backup yet — tap Save to Cloud');
+  }
+}
+
+function calcFd(fd) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const start = new Date(fd.startDate), mat = new Date(fd.maturityDate);
+  const totalDays = Math.max(1, Math.round((mat - start) / 86400000));
+  const elapsed = Math.min(totalDays, Math.max(0, Math.round((today - start) / 86400000)));
+  const remaining = Math.max(0, Math.round((mat - today) / 86400000));
+  const whtFactor = 1 - ((Number(state.settings.wht) || 0) / 100);
+  const netAccrued = fd.principal * (fd.rate / 100) * (elapsed / 365) * whtFactor;
+  return { remaining, netAccrued };
+}
+
+function computeTotals() {
+  let stockCost = 0, stockVal = 0;
+  state.stocks.forEach(s => { stockCost += s.qty * s.avgPrice; stockVal += s.qty * s.currentPrice; });
+  let unitCost = 0, unitVal = 0;
+  state.units.forEach(u => { unitCost += u.units * u.avgNav; unitVal += u.units * u.currentNav; });
+  let fdPrincipal = 0, fdAccrued = 0, nextMatDays = null;
+  state.fds.forEach(f => {
+    const c = calcFd(f); fdPrincipal += Number(f.principal); fdAccrued += c.netAccrued;
+    if (nextMatDays === null || c.remaining < nextMatDays) nextMatDays = c.remaining;
+  });
+  const fdVal = fdPrincipal + fdAccrued;
+  let otherCost = 0, otherVal = 0;
+  (state.others || []).forEach(o => { otherCost += o.qty * o.buyPrice; otherVal += o.qty * o.currentPrice; });
+  const totalVal = stockVal + unitVal + fdVal + otherVal;
+  const totalCost = stockCost + unitCost + fdPrincipal + otherCost;
+  const totalGain = totalVal - totalCost;
+  const totalGainPct = totalCost > 0 ? (totalGain / totalCost) * 100 : 0;
+  return { stockCost, stockVal, unitCost, unitVal, fdPrincipal, fdAccrued, fdVal, otherCost, otherVal, totalVal, totalCost, totalGain, totalGainPct, nextMatDays };
+}
+
+function buildDonutMarkup(t) {
+  const parts = [
+    { label: 'CSE Stocks', val: t.stockVal, color: '#10d88b' },
+    { label: 'Unit Trusts', val: t.unitVal, color: '#38bdf8' },
+    { label: 'Fixed Deposits', val: t.fdVal, color: '#fbbf24' },
+    { label: 'Other Assets', val: t.otherVal, color: '#c084fc' }
+  ];
+  const r = 46, cx = 60, cy = 60, circ = 2 * Math.PI * r;
+  let offset = 0, circles = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="15"/>`;
+  parts.forEach(p => {
+    const len = (t.totalVal > 0 ? p.val / t.totalVal : 0) * circ;
+    if (len > 0) {
+      circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${p.color}" stroke-width="15" stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"/>`;
+      offset += len;
+    }
+  });
+  const legend = parts.map(p => `<div class="leg-item"><div class="leg-pill"><span class="dot" style="background:${p.color}"></span>${p.label}</div><div class="leg-num">${(t.totalVal>0?(p.val/t.totalVal)*100:0).toFixed(1)}% • ${fmt(p.val)}</div></div>`).join('');
+  return { circles, legend };
+}
+
+function renderAll() {
+  const name = state.settings.name || 'Investor';
+  document.getElementById('greetingText').textContent = 'Hello, ' + name;
+  document.getElementById('userAvatar').textContent = name.charAt(0).toUpperCase();
+  updateCloudUI();
+
+  const t = computeTotals();
+  document.getElementById('dashTotalValue').textContent = fmt(t.totalVal);
+  document.getElementById('dashTotalInvested').textContent = fmt(t.totalCost);
+  const gainEl = document.getElementById('dashTotalGain');
+  gainEl.textContent = (t.totalGain >= 0 ? '+' : '') + fmt(t.totalGain) + ' (' + (t.totalGain >= 0 ? '+' : '') + t.totalGainPct.toFixed(2) + '%)';
+  gainEl.className = 'stat-val ' + (t.totalGain >= 0 ? 'pos' : 'neg');
+  document.getElementById('dashFdInterestLine').textContent = 'Accrued FD Interest (after ' + (state.settings.wht || 0) + '% WHT): ' + fmt(t.fdAccrued);
+
+  const sGain = t.stockVal - t.stockCost, sPct = t.stockCost > 0 ? (sGain / t.stockCost) * 100 : 0;
+  document.getElementById('dashStocksMeta').textContent = state.stocks.length + ' Stocks';
+  document.getElementById('dashStocksVal').textContent = fmt(t.stockVal);
+  document.getElementById('dashStocksGain').innerHTML = `<span class="${sGain>=0?'pos':'neg'}">${sGain>=0?'+':''}${sPct.toFixed(2)}%</span>`;
+
+  const uGain = t.unitVal - t.unitCost, uPct = t.unitCost > 0 ? (uGain / t.unitCost) * 100 : 0;
+  document.getElementById('dashUnitsMeta').textContent = state.units.length + ' Funds';
+  document.getElementById('dashUnitsVal').textContent = fmt(t.unitVal);
+  document.getElementById('dashUnitsGain').innerHTML = `<span class="${uGain>=0?'pos':'neg'}">${uGain>=0?'+':''}${uPct.toFixed(2)}%</span>`;
+
+  document.getElementById('dashFdsMeta').textContent = state.fds.length + ' Accounts';
+  document.getElementById('dashFdsVal').textContent = fmt(t.fdVal);
+  document.getElementById('dashFdsNext').textContent = t.nextMatDays !== null ? 'Next Maturity: ' + t.nextMatDays + ' days' : 'No active FD';
+
+  const oGain = t.otherVal - t.otherCost, oPct = t.otherCost > 0 ? (oGain / t.otherCost) * 100 : 0;
+  document.getElementById('dashOtherMeta').textContent = (state.others || []).length + ' Custom Assets';
+  document.getElementById('dashOtherVal').textContent = fmt(t.otherVal);
+  document.getElementById('dashOtherGain').innerHTML = `<span class="${oGain>=0?'pos':'neg'}">${oGain>=0?'+':''}${oPct.toFixed(2)}%</span>`;
+
+  const d = buildDonutMarkup(t);
+  document.getElementById('donutSvg').innerHTML = d.circles;
+  document.getElementById('donutTotal').textContent = fmt(t.totalVal);
+  document.getElementById('allocLegend').innerHTML = d.legend;
+
+  renderStocks(); renderUnits(); renderFds(); renderOthers(); renderQuickDateOptions();
+  document.body.classList.toggle('theme-light', state.settings.theme === 'light');
+}
+
+function renderStocks() {
+  document.getElementById('stocksList').innerHTML = state.stocks.map(s => {
+    const val = s.qty * s.currentPrice, cost = s.qty * s.avgPrice, gain = val - cost, pct = cost > 0 ? (gain / cost) * 100 : 0;
+    return `<div class="item-card"><div class="item-top"><div><div class="item-title">${s.ticker}</div><div class="item-sub">${s.name}</div></div><div style="text-align:right;"><div class="item-title">${fmt(val)}</div><div class="pnl-pill ${gain>=0?'pos':'neg'}">${gain>=0?'+':'-'}${fmt(Math.abs(gain))} (${pct.toFixed(2)}%)</div></div></div>
+    <div class="item-grid"><div><span>Qty</span><strong>${s.qty}</strong></div><div><span>Avg</span><strong>${Number(s.avgPrice).toFixed(2)}</strong></div><div><span>Now</span><strong>${Number(s.currentPrice).toFixed(2)}</strong></div></div>
+    <div class="item-actions"><button class="btn btn-ghost btn-sm" onclick="editItem('stock','${s.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteItem('stock','${s.id}')">Delete</button></div></div>`;
+  }).join('');
+}
+function renderUnits() {
+  document.getElementById('unitsList').innerHTML = state.units.map(u => {
+    const val = u.units * u.currentNav, cost = u.units * u.avgNav, gain = val - cost, pct = cost > 0 ? (gain / cost) * 100 : 0;
+    return `<div class="item-card"><div class="item-top"><div><div class="item-title">${u.name}</div><div class="item-sub">${fmtNum(u.units)} Units</div></div><div style="text-align:right;"><div class="item-title">${fmt(val)}</div><div class="pnl-pill ${gain>=0?'pos':'neg'}">${gain>=0?'+':'-'}${fmt(Math.abs(gain))} (${pct.toFixed(2)}%)</div></div></div>
+    <div class="item-actions"><button class="btn btn-ghost btn-sm" onclick="editItem('unit','${u.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteItem('unit','${u.id}')">Delete</button></div></div>`;
+  }).join('');
+}
+function renderFds() {
+  document.getElementById('fdsList').innerHTML = state.fds.map(f => {
+    const c = calcFd(f);
+    return `<div class="item-card"><div class="item-top"><div><div class="item-title">${f.bank}</div><div class="item-sub">${fmt(f.principal)} @ ${f.rate}%</div></div><div style="text-align:right;"><div class="item-title" style="color:var(--amber);">${c.remaining}d left</div><div class="item-sub">${f.maturityDate}</div></div></div>
+    <div class="item-actions"><button class="btn btn-ghost btn-sm" onclick="editItem('fd','${f.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteItem('fd','${f.id}')">Delete</button></div></div>`;
+  }).join('');
+}
+function renderOthers() {
+  document.getElementById('otherList').innerHTML = (state.others || []).map(o => {
+    const val = o.qty * o.currentPrice;
+    return `<div class="item-card"><div class="item-top"><div><div class="item-title">${o.name}<span class="cat-badge">${o.category}</span></div><div class="item-sub">${o.qty} @ ${fmtNum(o.currentPrice)}</div></div><div class="item-title">${fmt(val)}</div></div>
+    <div class="item-actions"><button class="btn btn-ghost btn-sm" onclick="editItem('other','${o.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteItem('other','${o.id}')">Delete</button></div></div>`;
+  }).join('');
+}
+
+function openMoreSubModal(section) {
+  currentModalType = 'more_' + section;
+  const f = document.getElementById('modalFields');
+  document.getElementById('modalSubmitBtn').style.display = 'none';
+
+  if (section === 'cloud') {
+    document.getElementById('modalTitle').textContent = 'Cloud Sync • Supabase';
+    if (cloudUser) {
+      f.innerHTML = `
+        <div class="trade-preview">Signed in as <b>${cloudUser.email}</b></div>
+        <button type="button" class="btn btn-primary btn-block" onclick="saveToCloud()">☁️ Save Portfolio to Cloud</button>
+        <button type="button" class="btn btn-blue btn-block" style="margin-top:8px;" onclick="loadFromCloud(false)">⬇️ Load Portfolio from Cloud</button>
+        <button type="button" class="btn btn-danger btn-block" style="margin-top:8px;" onclick="cloudSignOut()">Sign Out</button>
+      `;
+    } else {
+      f.innerHTML = `
+        <div class="field"><label>Email (Gmail)</label><input type="email" id="sbEmail" placeholder="you@gmail.com" /></div>
+        <div class="field"><label>Password</label><input type="password" id="sbPassword" placeholder="Min 6 characters" /></div>
+        <button type="button" class="btn btn-primary btn-block" onclick="cloudSignIn()">Sign In</button>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="cloudSignUp()">Create Account (Sign Up)</button>
+      `;
+    }
+  } else if (section === 'preferences') {
+    document.getElementById('modalTitle').textContent = 'Preferences';
+    f.innerHTML = `
+      <div class="field"><label>Your Name</label><input id="settingName" value="${state.settings.name || 'Investor'}" /></div>
+      <div class="field"><label>FD WHT (%)</label><input type="number" id="settingWht" value="${state.settings.wht ?? 5}" /></div>
+      <button type="button" class="btn btn-primary btn-block" onclick="state.settings.name=document.getElementById('settingName').value||'Investor';state.settings.wht=Number(document.getElementById('settingWht').value)||0;saveState();renderAll();closeModal();">Save</button>
+    `;
+  } else if (section === 'appearance') {
+    document.getElementById('modalTitle').textContent = 'Appearance';
+    f.innerHTML = `
+      <div class="radio-row ${state.settings.theme==='dark'?'active':''}" onclick="state.settings.theme='dark';saveState();renderAll();openMoreSubModal('appearance');"><div><b>Dark</b></div><div class="check-tick">✓</div></div>
+      <div class="radio-row ${state.settings.theme==='light'?'active':''}" onclick="state.settings.theme='light';saveState();renderAll();openMoreSubModal('appearance');"><div><b>Light</b></div><div class="check-tick">✓</div></div>
+    `;
+  } else if (section === 'backup') {
+    document.getElementById('modalTitle').textContent = 'Backup & Data';
+    f.innerHTML = `
+      <button type="button" class="btn btn-ghost btn-block" onclick="exportJsonBackup()">⬇️ Download JSON Backup</button>
+      <label class="btn btn-ghost btn-block" style="margin-top:8px;cursor:pointer;">⬆️ Restore JSON Backup<input type="file" accept=".json" style="display:none;" onchange="importJsonBackup(event)" /></label>
+      <button type="button" class="btn btn-danger btn-block" style="margin-top:8px;" onclick="resetDemoData()">Reset to Demo Data</button>
+    `;
+  }
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+
+function openModal(type, item = null) {
+  currentModalType = type; editingId = item ? item.id : null;
+  document.getElementById('modalSubmitBtn').style.display = 'inline-flex';
+  const f = document.getElementById('modalFields');
+  if (type === 'stock') {
+    document.getElementById('modalTitle').textContent = item ? 'Edit Stock' : 'Add CSE Stock';
+    f.innerHTML = `<div class="field"><label>Ticker</label><input id="mTicker" required value="${item?.ticker||''}" placeholder="SAMP.N0000"/></div><div class="field"><label>Company</label><input id="mName" required value="${item?.name||''}"/></div><div class="field"><label>Qty</label><input id="mQty" type="number" required value="${item?.qty||''}"/></div><div class="field"><label>Avg Buy</label><input id="mAvg" type="number" step="0.01" required value="${item?.avgPrice||''}"/></div><div class="field"><label>Current Price</label><input id="mCur" type="number" step="0.01" required value="${item?.currentPrice||''}"/></div>`;
+  } else if (type === 'unit') {
+    document.getElementById('modalTitle').textContent = item ? 'Edit Unit Trust' : 'Add Unit Trust';
+    f.innerHTML = `<div class="field"><label>Fund Name</label><input id="mName" required value="${item?.name||''}"/></div><div class="field"><label>Units</label><input id="mUnits" type="number" step="0.01" required value="${item?.units||''}"/></div><div class="field"><label>Avg NAV</label><input id="mAvg" type="number" step="0.01" required value="${item?.avgNav||''}"/></div><div class="field"><label>Current NAV</label><input id="mCur" type="number" step="0.01" required value="${item?.currentNav||''}"/></div>`;
+  } else if (type === 'fd') {
+    document.getElementById('modalTitle').textContent = item ? 'Edit FD' : 'Add FD';
+    f.innerHTML = `<div class="field"><label>Bank</label><input id="mBank" required value="${item?.bank||''}"/></div><div class="field"><label>Principal</label><input id="mPrin" type="number" required value="${item?.principal||''}"/></div><div class="field"><label>Rate (%)</label><input id="mRate" type="number" step="0.01" required value="${item?.rate||''}"/></div><div class="field"><label>Start Date</label><input id="mStart" type="date" required value="${item?.startDate||''}"/></div><div class="field"><label>Maturity Date</label><input id="mMat" type="date" required value="${item?.maturityDate||''}"/></div>`;
+  } else if (type === 'other') {
+    document.getElementById('modalTitle').textContent = item ? 'Edit Other Asset' : 'Add Other Asset';
+    f.innerHTML = `<div class="field"><label>Category</label><select id="mCat"><option>Gold</option><option>Crypto</option><option>Treasury Bills</option><option>Custom</option></select></div><div class="field"><label>Name</label><input id="mName" required value="${item?.name||''}"/></div><div class="field"><label>Qty</label><input id="mQty" type="number" step="any" required value="${item?.qty||''}"/></div><div class="field"><label>Buy Price</label><input id="mBuy" type="number" step="any" required value="${item?.buyPrice||''}"/></div><div class="field"><label>Current Price</label><input id="mCur" type="number" step="any" required value="${item?.currentPrice||''}"/></div>`;
+  }
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+
+function submitModal(e) {
+  e.preventDefault();
+  if (currentModalType === 'stock') {
+    const obj = { id: editingId||'s'+Date.now(), ticker: document.getElementById('mTicker').value.trim().toUpperCase(), name: document.getElementById('mName').value.trim(), qty: Number(document.getElementById('mQty').value), avgPrice: Number(document.getElementById('mAvg').value), currentPrice: Number(document.getElementById('mCur').value) };
+    state.stocks = editingId ? state.stocks.map(x=>x.id===editingId?obj:x) : [...state.stocks, obj];
+  } else if (currentModalType === 'unit') {
+    const obj = { id: editingId||'u'+Date.now(), name: document.getElementById('mName').value.trim(), units: Number(document.getElementById('mUnits').value), avgNav: Number(document.getElementById('mAvg').value), currentNav: Number(document.getElementById('mCur').value) };
+    state.units = editingId ? state.units.map(x=>x.id===editingId?obj:x) : [...state.units, obj];
+  } else if (currentModalType === 'fd') {
+    const obj = { id: editingId||'f'+Date.now(), bank: document.getElementById('mBank').value.trim(), principal: Number(document.getElementById('mPrin').value), rate: Number(document.getElementById('mRate').value), startDate: document.getElementById('mStart').value, maturityDate: document.getElementById('mMat').value };
+    state.fds = editingId ? state.fds.map(x=>x.id===editingId?obj:x) : [...state.fds, obj];
+  } else if (currentModalType === 'other') {
+    const obj = { id: editingId||'o'+Date.now(), category: document.getElementById('mCat').value, name: document.getElementById('mName').value.trim(), qty: Number(document.getElementById('mQty').value), buyPrice: Number(document.getElementById('mBuy').value), currentPrice: Number(document.getElementById('mCur').value) };
+    state.others = editingId ? state.others.map(x=>x.id===editingId?obj:x) : [...state.others, obj];
+  }
+  saveState(); renderAll(); closeModal(); showToast('Saved!');
+}
+
+function editItem(type, id) { const list = type==='stock'?state.stocks:type==='unit'?state.units:type==='fd'?state.fds:state.others; const item = list.find(x=>x.id===id); if(item) openModal(type,item); }
+function deleteItem(type, id) {
+  if (!confirm('Delete this item?')) return;
+  if (type==='stock') state.stocks = state.stocks.filter(x=>x.id!==id);
+  if (type==='unit') state.units = state.units.filter(x=>x.id!==id);
+  if (type==='fd') state.fds = state.fds.filter(x=>x.id!==id);
+  if (type==='other') state.others = state.others.filter(x=>x.id!==id);
+  saveState(); renderAll(); showToast('Deleted');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('mainTopbar').style.display = tab === 'reports' ? 'none' : 'flex';
+  if (tab === 'reports') renderReportPreview();
+}
+
+function renderQuickDateOptions() {
+  const presets = [{ id:'this_month', title:'This Month' }, { id:'last_3', title:'Last 3 Months' }, { id:'last_12', title:'Last 12 Months' }];
+  document.getElementById('quickDateList').innerHTML = presets.map(p => `<div class="date-opt ${selectedDatePreset===p.id?'selected':''}" onclick="selectedDatePreset='${p.id}';renderQuickDateOptions();renderReportPreview();"><div class="date-opt-body"><div class="date-opt-title">${p.title}</div></div><div class="radio-circle"></div></div>`).join('');
+}
+function renderReportPreview() {
+  const t = computeTotals();
+  document.getElementById('reportSummaryContent').innerHTML = `<div class="exec-sheet"><div class="exec-header"><div class="exec-title">Portfolio Summary</div></div><div class="exec-body"><div class="kpi-strip"><div class="kpi-box"><div class="k-lbl">Net Worth</div><div class="k-val pos">${fmt(t.totalVal)}</div></div><div class="kpi-box"><div class="k-lbl">Unrealized P&L</div><div class="k-val ${t.totalGain>=0?'pos':'neg'}">${fmt(t.totalGain)}</div></div></div></div></div>`;
+  document.getElementById('printable-report').style.display = 'block';
+}
+function exportPDF() { renderReportPreview(); window.print(); }
+function exportExcel() { const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='wealthtracker_export.json'; a.click(); }
+function exportJsonBackup() { exportExcel(); showToast('Backup downloaded'); }
+function importJsonBackup(e) { const file = e.target.files[0]; if(!file) return; const reader = new FileReader(); reader.onload = ev => { try { const p = JSON.parse(ev.target.result); state = Object.assign(JSON.parse(JSON.stringify(defaultData)), p); saveState(); renderAll(); showToast('Backup restored!'); } catch { alert('Error reading file'); } }; reader.readAsText(file); }
+function resetDemoData() { state = JSON.parse(JSON.stringify(defaultData)); saveState(); renderAll(); showToast('Demo reset'); }
+
+async function syncLivePrices(silent = false) {
+  const baseUrl = (state.sync?.url || DEFAULT_SYNC_URL).trim();
+  try {
+    const res = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    const data = await res.json();
+    const map = data?.prices || data;
+    let updated = 0;
+    state.stocks = state.stocks.map(st => {
+      const p = Number(map[String(st.ticker).toUpperCase()]);
+      if (Number.isFinite(p) && p > 0) { updated++; return { ...st, currentPrice: p }; }
+      return st;
+    });
+    saveState(); renderAll();
+    if (!silent) showToast(`Updated ${updated} CSE stock(s)`);
+  } catch (e) {
+    if (!silent) showToast('Sync failed — kept previous prices');
+  }
+}
+
+renderAll();
+initSupabaseAuth();
+if (state.sync?.autoSync !== false) syncLivePrices(true);
+</script>
+</body>
+</html>
